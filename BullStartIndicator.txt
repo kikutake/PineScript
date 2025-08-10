@@ -1,0 +1,62 @@
+//@version=6
+indicator("下げ止まり", overlay=true)
+
+
+// 通貨別に変化率の境界値を設定する。
+var float threshMin = na
+var float threshMax = na
+var int highest_in = na
+var int ma_length = na
+var int cycleCount = na
+if syminfo.basecurrency == "BTC"
+    threshMin := -0.01   //BTCは1%以上下落を狙う。
+    threshMax := -0.04
+    highest_in := 576     //48時間
+    ma_length := 80
+    cycleCount := 17    //1周17本
+else    //XRPやその他
+    threshMin := -0.03  //3.3%以上の下落を狙う。
+    threshMax := -0.08
+    highest_in := 204     //17時間
+    ma_length := 14
+    cycleCount := 5    //1周14本
+
+
+//計算
+//期間内の最高値取得
+highest_inPrice = ta.highest(close, highest_in)
+plot(highest_inPrice, "期間内高値", color=color.purple, linewidth=1)
+deltaRate = (open - highest_inPrice) / highest_inPrice     //最高値からの変化率
+
+// 移動平均の値を取得
+ema_value = ta.ema(close, ma_length)
+plot(ema_value, "移動平均", color=color.white, linewidth=1)
+
+
+// XRP直近14本(=多分5分足の1サイクル)の実体の高安の平均
+var float high_MA = 0.0
+var float low_MA = 0.0
+high_MA := 0
+low_MA := 0
+for i = 0 to cycleCount - 1
+    high_MA += math.max(open[i], close[i])
+    low_MA += math.min(open[i], close[i])
+high_MA := high_MA / cycleCount
+low_MA := low_MA / cycleCount
+plot(high_MA, "近場H", color=color.green, linewidth=1)
+plot(low_MA, "近場L", color=color.yellow, linewidth=1)
+
+
+
+// 強烈な下落の終了検知
+isEndBear =
+      (open < close) and  // 現在の足が陽線。陽線でMAを上抜け。
+      (deltaRate <= threshMin) and   //変化率が閾値超え
+      (deltaRate >= threshMax) and   //変化率が閾値以下
+    //   (ema_value > math.min(open, close)) and
+    //   (ema_value < math.max(open, close))
+      (ema_value > low_MA) and
+      (ema_value < high_MA)
+
+// チャートへの描画
+plotshape(series=isEndBear, title="EndBear", location=location.belowbar, color=color.rgb(82, 229, 255), style=shape.labelup, text="▲")
